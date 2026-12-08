@@ -15,6 +15,7 @@
     "3d"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/rootnative/game-engine#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rootnative/game-engine.git"
