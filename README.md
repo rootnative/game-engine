@@ -7,7 +7,7 @@
 
 # @rootnative/game-engine
 
-A 2D and 3D game engine for React Native, built to run inside **Expo Go** — no custom native modules, no `expo prebuild`, no config plugins.
+A 2D and 3D game engine for React Native that runs in **Expo Go**: no custom native modules, no `expo prebuild`, no config plugins.
 
 - **ECS core** — integer entity ids, TypedArray-backed component buffers, bitmask queries
 - **Two-loop architecture** — fixed-timestep simulation on the JS thread, and a render loop of its own (the Skia renderer draws on the UI thread)
