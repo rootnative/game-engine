@@ -4,6 +4,10 @@ All notable changes to `@rootnative/game-engine` are recorded here. The format f
 
 ## [Unreleased]
 
+### Added
+
+- **The engine accepts the runtime of Expo SDK 59**, next to Expo SDK 58. The peer ranges take React Native 0.89, Reanimated 4.8, `react-native-worklets` 0.14, and `expo-asset`, `expo-file-system` and `expo-gl` 59. Each range has one part for each SDK (`react-native ~0.88.0 || ~0.89.0`), so keep Reanimated and worklets on the versions of one SDK. No API changed.
+
 ## [0.0.0-alpha.2] - 2026-11-25
 
 ### Added
