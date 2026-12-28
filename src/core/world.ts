@@ -45,7 +45,9 @@ export function createEntity(world: World): EntityId {
 
 export function destroyEntity(world: World, id: EntityId): void {
   const w = world as MutableWorld
-  if (w.alive[id] === 0) return
+  // Not `=== 0`: the value is undefined for an id outside the world, such as -1,
+  // and the free list would give that id to the next entity.
+  if (w.alive[id] !== 1) return
   w.alive[id] = 0
   w.mask[id] = 0
   w.freeList[w.freeCount++] = id

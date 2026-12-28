@@ -77,6 +77,33 @@ describe('entities', () => {
     expect(() => createEntity(world)).toThrow('World capacity reached')
   })
 
+  it.each([-1, 2, 99, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'ignores a destroy of %d, which is no id of the world',
+    (id) => {
+      const world = createWorld({ capacity: 2 })
+      const a = createEntity(world)
+      destroyEntity(world, id)
+      expect(createEntity(world)).toBe(1)
+      expect(ids(query(world))).toEqual([a, 1])
+      expect(() => createEntity(world)).toThrow('World capacity reached')
+    },
+  )
+
+  it('ignores a destroy of an id that no entity has yet', () => {
+    const world = createWorld({ capacity: 3 })
+    createEntity(world)
+    destroyEntity(world, 2)
+    expect([createEntity(world), createEntity(world)]).toEqual([1, 2])
+  })
+
+  it('keeps the id of a real destroy after a wrong one', () => {
+    const world = createWorld({ capacity: 1 })
+    const a = createEntity(world)
+    destroyEntity(world, a)
+    destroyEntity(world, -1)
+    expect(createEntity(world)).toBe(a)
+  })
+
   it('gives a reused id no components', () => {
     const world = createWorld({ capacity: 1 })
     const Tag = defineComponent(world, { v: 'u8' })
