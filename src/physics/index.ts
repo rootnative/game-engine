@@ -465,6 +465,35 @@ export function createPhysics(opts: PhysicsOptions): Physics {
     else collideBoxBox(a, b)
   }
 
+  let warnedNotFinite = false
+
+  /**
+   * False when a number of the body is NaN or infinite. Such a body must meet no
+   * other body, because one contact gives the bad number to both, and a pile of
+   * bodies passes it on to each body in the same step.
+   */
+  function hasFiniteState(id: number): boolean {
+    const sum =
+      posX[id] +
+      posY[id] +
+      velX[id] +
+      velY[id] +
+      halfW[id] +
+      halfH[id] +
+      invMass[id] +
+      rest[id] +
+      fric[id]
+    if (Number.isFinite(sum)) return true
+
+    if (!warnedNotFinite && typeof __DEV__ !== 'undefined' && __DEV__) {
+      warnedNotFinite = true
+      console.warn(
+        `The body of entity ${id} has a number that is NaN or infinite: position (${posX[id]}, ${posY[id]}), velocity (${velX[id]}, ${velY[id]}). It collides with nothing until each of its numbers is finite.`,
+      )
+    }
+    return false
+  }
+
   const requiredMask = Body.bit | Position.bit | Velocity.bit
   const bodyOnlyMask = Body.bit | Position.bit
 
@@ -489,6 +518,7 @@ export function createPhysics(opts: PhysicsOptions): Physics {
         if ((m & requiredMask) !== requiredMask) continue
         dynamicIds.push(i)
       } else if ((m & bodyOnlyMask) === bodyOnlyMask) {
+        if (!hasFiniteState(i)) continue
         staticIds.push(i)
       } else {
         continue
@@ -501,13 +531,16 @@ export function createPhysics(opts: PhysicsOptions): Physics {
     // The pair loops then skip the check, which costs about 15 % of a step.
     const filtered = hasNoLayer || (usedLayers & ~acceptedByAll) !== 0
 
-    const dynN = dynamicIds.length
-    for (let i = 0; i < dynN; i++) {
+    // Moves each dynamic body, and keeps the ones that can collide at the start
+    // of the list.
+    let dynN = 0
+    for (let i = 0; i < dynamicIds.length; i++) {
       const id = dynamicIds[i]
       velX[id] += gravityX * dt
       velY[id] += gravityY * dt
       posX[id] += velX[id] * dt
       posY[id] += velY[id] * dt
+      if (hasFiniteState(id)) dynamicIds[dynN++] = id
     }
 
     for (let i = 0; i < dynN; i++) {

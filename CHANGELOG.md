@@ -11,6 +11,7 @@ All notable changes to `@rootnative/game-engine` are recorded here. The format f
 ### Fixed
 
 - **A tap on a pause menu no longer reaches the game after `resume()`.** The loop kept each touch that came while it was paused or stopped, and gave them all to the first step. Now `ctx.input.touches` gets a gesture only when it begins while the loop runs. A gesture that began before the pause still gets its `end`.
+- **One body with a `NaN` or infinite number no longer breaks each other body.** Such a number, for example from a division by zero, went through the contacts into every body that touched. Now a body like that collides with nothing until its numbers are finite, and the console shows one warning in development.
 
 ## [0.0.0-alpha.2] - 2026-11-25
 

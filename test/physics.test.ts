@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   addComponent,
@@ -917,6 +917,148 @@ describe('the sides that touch', () => {
     step()
     physics.destroy()
     expect(physics.touching[ballId]).toBe(0)
+  })
+})
+
+describe('a body with a number that is NaN or infinite', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  /**
+   * A ball, a box and a floor that touch, and a last body at the same place.
+   * Returns the ball, the box and the contacts after three steps.
+   */
+  function simulateWith(broken: BodyDef | null) {
+    const s = setup()
+    const surface = { restitution: 0.5, friction: 0.2 }
+    const ball = s.body({
+      type: 'dynamic',
+      position: { x: 0, y: 0 },
+      velocity: { x: 30, y: 0 },
+      shape: { kind: 'circle', radius: 10 },
+      ...surface,
+    })
+    const box = s.body({
+      type: 'dynamic',
+      position: { x: 15, y: 0 },
+      shape: { kind: 'box', width: 20, height: 20 },
+      ...surface,
+    })
+    s.body({
+      type: 'static',
+      position: { x: 0, y: 18 },
+      shape: { kind: 'box', width: 200, height: 20 },
+      ...surface,
+    })
+    if (broken) s.body(broken)
+
+    const counts: number[] = []
+    for (let i = 0; i < 3; i++) {
+      s.step()
+      counts.push(s.physics.contacts.count)
+    }
+    return {
+      ball: [...s.pos(ball), ...s.vel(ball)],
+      box: [...s.pos(box), ...s.vel(box)],
+      counts,
+    }
+  }
+
+  const at = { x: 5, y: 5 }
+  const { NaN: nan, POSITIVE_INFINITY: inf } = Number
+  const circle = { kind: 'circle', radius: 10 } as const
+  const square = { kind: 'box', width: 20, height: 20 } as const
+
+  const broken: Array<[string, Partial<BodyDef>]> = [
+    ['x of the position', { position: { x: nan, y: 5 } }],
+    ['y of the position', { position: { x: 5, y: nan } }],
+    ['position', { position: { x: nan, y: nan } }],
+    ['velocity', { velocity: { x: nan, y: 0 } }],
+    ['infinite velocity', { velocity: { x: inf, y: 0 } }],
+    ['infinite velocity up', { velocity: { x: 0, y: -inf } }],
+    ['restitution', { restitution: nan }],
+    ['friction', { friction: nan }],
+  ]
+  const cases = (['dynamic', 'static'] as const).flatMap((type) =>
+    [circle, square].flatMap((shape) =>
+      broken.map(
+        ([name, def]) =>
+          [type, shape.kind, name, { type, position: at, shape, ...def }] as [
+            string,
+            string,
+            string,
+            BodyDef,
+          ],
+      ),
+    ),
+  )
+  const badSizes: Array<[string, string, string, BodyDef]> = [
+    [
+      'static',
+      'circle',
+      'radius',
+      { type: 'static', position: at, shape: { ...circle, radius: nan } },
+    ],
+    [
+      'static',
+      'box',
+      'height',
+      { type: 'static', position: at, shape: { ...square, height: nan } },
+    ],
+    [
+      'dynamic',
+      'box',
+      'mass that is too small',
+      { type: 'dynamic', position: at, shape: square, mass: 1e-40 },
+    ],
+  ]
+
+  it.each([...cases, ...badSizes])(
+    'changes no other body: %s %s, %s',
+    (_type, _shape, _name, def) => {
+      expect(simulateWith(def)).toEqual(simulateWith(null))
+    },
+  )
+
+  it('has bodies that touch in the simulation above', () => {
+    const { ball, box, counts } = simulateWith(null)
+    // The ball and the box touch in the first step, and then move apart.
+    expect(counts).toEqual([3, 2, 2])
+    expect([...ball, ...box].every(Number.isFinite)).toBe(true)
+    // The same body with good numbers does change them.
+    expect(
+      simulateWith({ type: 'static', position: at, shape: square }),
+    ).not.toEqual(simulateWith(null))
+  })
+
+  it('collides again when its numbers are finite', () => {
+    const s = setup(NO_GRAVITY)
+    const def = { type: 'dynamic', position: at, shape: circle } as const
+    const id = s.body({ ...def, position: { x: nan, y: 5 } })
+    s.body(def)
+    s.step()
+    expect(s.physics.contacts.count).toBe(0)
+
+    s.Position.data.x[id] = 0
+    s.step()
+    expect(s.physics.contacts.count).toBe(1)
+  })
+
+  it('warns one time in development, and names the entity', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('__DEV__', true)
+    simulateWith(null)
+    expect(warn).not.toHaveBeenCalled()
+
+    simulateWith({
+      type: 'dynamic',
+      position: { x: nan, y: 5 },
+      shape: circle,
+    })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toMatch(/entity 3 .*position \(NaN, /)
   })
 })
 

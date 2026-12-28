@@ -1237,6 +1237,7 @@ Re-exported so you can type your own components if you build them outside the ca
 
 ## Caveats
 
+- **A body with a number that is NaN or infinite collides with nothing.** One division by zero in your code can give a body a `NaN` velocity. The solver leaves that body out, so the other bodies keep good numbers, and the console shows one warning in development. The body collides again when each of its numbers is finite.
 - **Imperative attach / detach.** Bodies aren't declarative — you can't `addComponent(world, id, physics.body, {...})` and have it Just Work, because `attach` does extra bookkeeping (deriving `invMass` from area, packing shape into `halfW`/`halfH`).
 - **No CCD.** A small fast-moving body can tunnel through a thin static. Either bump the body's radius / box size, or use multiple thinner walls.
 - **No sleeping bodies.** Every dynamic is integrated and pair-tested every step.
