@@ -64,6 +64,11 @@ export function createLoop(
   let acc = 0
   const afterStep: Array<() => void> = []
 
+  // The pointers whose gesture began while no step ran, for example on a pause
+  // menu. The systems get no touch of such a gesture, also when it ends after
+  // the resume: the tap on a "Resume" button can arrive after `resume()`.
+  const ignoredGestures = new Set<number>()
+
   // The pointer state changes when a touch arrives, not when a step reads
   // it. So a step sees the state after its touches, and a swap, which drops
   // the queued touches, keeps the state of a finger that is still down.
@@ -166,10 +171,17 @@ export function createLoop(
       ctx.events.push(e)
     },
     pushTouch(e): void {
-      ctx.input.touches.push(e)
+      const stepping = running && !paused
+      if (e.type === 'start') {
+        if (stepping) ignoredGestures.delete(e.id)
+        else ignoredGestures.add(e.id)
+      }
       if (e.type === 'start' || e.type === 'move' || e.type === 'end') {
         trackPointer(e)
       }
+      if (ignoredGestures.has(e.id)) return
+      // The systems saw the start of this gesture, so they need its end too.
+      if (stepping || e.type === 'end') ctx.input.touches.push(e)
     },
     onAfterStep(cb): () => void {
       afterStep.push(cb)

@@ -205,6 +205,99 @@ describe('createLoop input and events', () => {
   })
 })
 
+describe('createLoop touches while no step runs', () => {
+  function recordTouches() {
+    const seen: string[][] = []
+    const { loop } = setup([
+      (_world, ctx) => {
+        seen.push(ctx.input.touches.map((t) => t.type))
+      },
+    ])
+    loop.start()
+    return { loop, seen }
+  }
+
+  const halts = {
+    pause: { halt: 'pause', go: 'resume' },
+    stop: { halt: 'stop', go: 'start' },
+  } as const
+
+  describe.each(Object.values(halts))('$halt, then $go', ({ halt, go }) => {
+    it('drops a tap in between', () => {
+      const { loop, seen } = recordTouches()
+      loop[halt]()
+      loop.pushTouch(touch('start'))
+      loop.pushTouch(touch('tap'))
+      loop.pushTouch(touch('end'))
+      loop[go]()
+      advance(STEP)
+      expect(seen).toEqual([[]])
+    })
+
+    it('drops the rest of a gesture that began in between', () => {
+      const { loop, seen } = recordTouches()
+      loop[halt]()
+      loop.pushTouch(touch('start'))
+      loop[go]()
+      loop.pushTouch(touch('move'))
+      loop.pushTouch(touch('tap'))
+      loop.pushTouch(touch('end'))
+      advance(STEP)
+      expect(seen).toEqual([[]])
+    })
+
+    it('gives the next gesture to the systems', () => {
+      const { loop, seen } = recordTouches()
+      loop[halt]()
+      loop.pushTouch(touch('start'))
+      loop.pushTouch(touch('end'))
+      loop[go]()
+      loop.pushTouch(touch('start'))
+      loop.pushTouch(touch('end'))
+      advance(STEP)
+      expect(seen).toEqual([['start', 'end']])
+    })
+
+    it('gives only the end of a gesture that began before', () => {
+      const { loop, seen } = recordTouches()
+      loop.pushTouch(touch('start'))
+      advance(STEP)
+      loop[halt]()
+      loop.pushTouch(touch('move'))
+      loop.pushTouch(touch('end'))
+      loop[go]()
+      advance(STEP)
+      expect(seen).toEqual([['start'], ['end']])
+    })
+  })
+
+  it('goes on with a gesture that spans the pause', () => {
+    const { loop, seen } = recordTouches()
+    loop.pushTouch(touch('start'))
+    loop.pause()
+    loop.pushTouch(touch('move'))
+    loop.resume()
+    loop.pushTouch(touch('move'))
+    advance(STEP)
+    expect(seen).toEqual([['start', 'move']])
+  })
+
+  it('keeps an event that the app dispatches while paused', () => {
+    const seen: string[][] = []
+    const { loop } = setup([
+      (_world, ctx) => {
+        seen.push(ctx.events.map((e) => e.type))
+      },
+    ])
+    loop.start()
+    loop.pause()
+    loop.dispatch({ type: 'use-item' })
+    loop.resume()
+    advance(STEP)
+    expect(seen).toEqual([['use-item']])
+  })
+})
+
 describe('createLoop lifecycle', () => {
   it('runs no step while paused, and does not catch up the paused time', () => {
     const system = vi.fn<System>()
@@ -333,6 +426,21 @@ describe('createLoop pointers', () => {
       [{ id: 0, x: 1, y: 2, down: true }],
       [{ id: 0, x: 1, y: 2, down: true }],
       [{ id: 0, x: 1, y: 2, down: true }],
+    ])
+  })
+
+  it('follows a finger that goes down while paused', () => {
+    const { loop, seen } = recordPointers()
+    loop.pause()
+    loop.pushTouch(touch('start', 1, 2))
+    loop.resume()
+    loop.pushTouch(touch('move', 3, 4))
+    advance(STEP)
+    loop.pushTouch(touch('end', 3, 4))
+    advance(STEP)
+    expect(seen).toEqual([
+      [{ id: 0, x: 3, y: 4, down: true }],
+      [{ id: 0, x: 3, y: 4, down: false }],
     ])
   })
 

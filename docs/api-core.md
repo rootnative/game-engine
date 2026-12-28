@@ -214,7 +214,7 @@ interface FrameContext {
 
 - **`time.delta`** is the fixed step (default `1/60`s). Use it to integrate velocities — it does **not** change frame to frame.
 - **`time.current`** adds `delta` at each step, from `0` when the loop is created. It doesn't move while the loop is stopped or paused, and `start`, `resume` and `swap` don't reset it. So a level that comes in by `swap` (a new `world` prop on `<GameEngine>`) starts at the old time. For a level timer, keep the start time of the level in your own state, or remount `<GameEngine>`, which makes a new loop.
-- **`input.touches`** is drained at the end of every step. Read events early in your system list.
+- **`input.touches`** is drained at the end of every step. Read events early in your system list. A gesture that begins while the loop is paused or stopped isn't in it (see [Touches while paused](./api-game-engine.md#touches-while-paused)).
 - **`input.pointers`** is the state of each pointer after the touches of this step. It's empty until the first touch. Then it holds one entry, for pointer `0`. Unlike `touches`, it stays from step to step, and a `swap` keeps it. Use it to ask "is a finger down, and where?" (see [Pointers](#pointers)).
 - **`screen`** is set from the `<GameEngine>` view's `onLayout`.
 - **`dispatch(event)`** queues a `GameEvent` for the *current* tick. `events` is drained at end of step.
@@ -299,8 +299,8 @@ interface Loop {
 - **`start` / `stop` / `pause` / `resume`** — self-explanatory. `stop` clears any pending tick.
 - **`swap(world, systems)`** — atomically replaces both. Used for level transitions; the next tick runs against the new world. The accumulator and pending events/touches are cleared.
 - **`setScreen(w, h)`** — write into `ctx.screen`.
-- **`dispatch(e)`** — same as `ctx.dispatch` but callable from outside a system.
-- **`pushTouch(e)`** — enqueue a touch event for the next tick. `<GameEngine>` calls this from gesture worklets via `scheduleOnRN`.
+- **`dispatch(e)`** — same as `ctx.dispatch` but callable from outside a system. While the loop is paused or stopped, the event waits for the next step.
+- **`pushTouch(e)`** — enqueue a touch event for the next tick. It drops a gesture whose `start` comes while the loop is paused or stopped. `<GameEngine>` calls this from gesture worklets via `scheduleOnRN`.
 - **`onAfterStep(cb)`** — register a callback that runs **once per frame** that produced at least one step (not once per step). Returns an unsubscribe function. Renderers use this to grab a snapshot of the world after the sim has settled.
 
 ### Timing model

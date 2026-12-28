@@ -101,7 +101,7 @@ function PauseButton() {
 Common uses:
 
 - **HUD pause / resume** — call `engine.pause()` / `engine.resume()`.
-- **Events from the UI** — `engine.dispatch(event)` queues a `GameEvent` for the next step, the same as `ctx.dispatch` in a system.
+- **Events from the UI** — `engine.dispatch(event)` queues a `GameEvent` for the next step, the same as `ctx.dispatch` in a system. While the engine is paused, the event waits for the first step after `resume()`.
 - **Subscribing to step events** — `engine.onAfterStep(cb)` to drive a renderer or external sink. Always store and call the returned unsubscribe function in a `useEffect` cleanup.
 
 The props of `<GameEngine>` control the rest of the loop, so `Engine` doesn't have it:
@@ -196,6 +196,14 @@ All three run **simultaneously** (`useSimultaneousGestures`) on the UI thread. E
 The sim loop drains `ctx.input.touches` at the end of every step, so each event is visible to systems in exactly one tick.
 
 The pan sends `end` from `onFinalize`, which runs after each gesture that began, also when the pan never activated. So each `start` gets an `end`, also for a tap or a touch that doesn't move. The loop keeps the pointer state from these events in [`ctx.input.pointers`](./api-core.md#pointers).
+
+### Touches while paused
+
+A gesture belongs to the game only when it begins while the loop runs. So a tap on a pause menu never reaches your systems, and neither does the tap on its "Resume" button.
+
+- **A gesture that begins while the loop is paused or stopped** gives no events to `ctx.input.touches`, also when it ends after `resume()`.
+- **A gesture that began before the pause** gives no `move` during the pause. Its `end` waits for the first step after `resume()`, so each `start` still gets an `end`.
+- **`ctx.input.pointers`** follows the finger at all times. If the player holds a finger down during a countdown, the first step after `resume()` sees it.
 
 > Input is single-touch: each event has the pointer id `0`. The pan, tap and long-press gestures don't give an id for each finger.
 

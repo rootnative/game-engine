@@ -507,7 +507,7 @@ interface FrameContext {
 
 - **`time.delta`** is the fixed step (default `1/60`s). Use it to integrate velocities — it does **not** change frame to frame.
 - **`time.current`** adds `delta` at each step, from `0` when the loop is created. It doesn't move while the loop is stopped or paused, and `start`, `resume` and `swap` don't reset it. So a level that comes in by `swap` (a new `world` prop on `<GameEngine>`) starts at the old time. For a level timer, keep the start time of the level in your own state, or remount `<GameEngine>`, which makes a new loop.
-- **`input.touches`** is drained at the end of every step. Read events early in your system list.
+- **`input.touches`** is drained at the end of every step. Read events early in your system list. A gesture that begins while the loop is paused or stopped isn't in it (see [Touches while paused](./api-game-engine.md#touches-while-paused)).
 - **`input.pointers`** is the state of each pointer after the touches of this step. It's empty until the first touch. Then it holds one entry, for pointer `0`. Unlike `touches`, it stays from step to step, and a `swap` keeps it. Use it to ask "is a finger down, and where?" (see [Pointers](#pointers)).
 - **`screen`** is set from the `<GameEngine>` view's `onLayout`.
 - **`dispatch(event)`** queues a `GameEvent` for the *current* tick. `events` is drained at end of step.
@@ -592,8 +592,8 @@ interface Loop {
 - **`start` / `stop` / `pause` / `resume`** — self-explanatory. `stop` clears any pending tick.
 - **`swap(world, systems)`** — atomically replaces both. Used for level transitions; the next tick runs against the new world. The accumulator and pending events/touches are cleared.
 - **`setScreen(w, h)`** — write into `ctx.screen`.
-- **`dispatch(e)`** — same as `ctx.dispatch` but callable from outside a system.
-- **`pushTouch(e)`** — enqueue a touch event for the next tick. `<GameEngine>` calls this from gesture worklets via `scheduleOnRN`.
+- **`dispatch(e)`** — same as `ctx.dispatch` but callable from outside a system. While the loop is paused or stopped, the event waits for the next step.
+- **`pushTouch(e)`** — enqueue a touch event for the next tick. It drops a gesture whose `start` comes while the loop is paused or stopped. `<GameEngine>` calls this from gesture worklets via `scheduleOnRN`.
 - **`onAfterStep(cb)`** — register a callback that runs **once per frame** that produced at least one step (not once per step). Returns an unsubscribe function. Renderers use this to grab a snapshot of the world after the sim has settled.
 
 ### Timing model
@@ -715,7 +715,7 @@ function PauseButton() {
 Common uses:
 
 - **HUD pause / resume** — call `engine.pause()` / `engine.resume()`.
-- **Events from the UI** — `engine.dispatch(event)` queues a `GameEvent` for the next step, the same as `ctx.dispatch` in a system.
+- **Events from the UI** — `engine.dispatch(event)` queues a `GameEvent` for the next step, the same as `ctx.dispatch` in a system. While the engine is paused, the event waits for the first step after `resume()`.
 - **Subscribing to step events** — `engine.onAfterStep(cb)` to drive a renderer or external sink. Always store and call the returned unsubscribe function in a `useEffect` cleanup.
 
 The props of `<GameEngine>` control the rest of the loop, so `Engine` doesn't have it:
@@ -810,6 +810,14 @@ All three run **simultaneously** (`useSimultaneousGestures`) on the UI thread. E
 The sim loop drains `ctx.input.touches` at the end of every step, so each event is visible to systems in exactly one tick.
 
 The pan sends `end` from `onFinalize`, which runs after each gesture that began, also when the pan never activated. So each `start` gets an `end`, also for a tap or a touch that doesn't move. The loop keeps the pointer state from these events in [`ctx.input.pointers`](./api-core.md#pointers).
+
+### Touches while paused
+
+A gesture belongs to the game only when it begins while the loop runs. So a tap on a pause menu never reaches your systems, and neither does the tap on its "Resume" button.
+
+- **A gesture that begins while the loop is paused or stopped** gives no events to `ctx.input.touches`, also when it ends after `resume()`.
+- **A gesture that began before the pause** gives no `move` during the pause. Its `end` waits for the first step after `resume()`, so each `start` still gets an `end`.
+- **`ctx.input.pointers`** follows the finger at all times. If the player holds a finger down during a countdown, the first step after `resume()` sees it.
 
 > Input is single-touch: each event has the pointer id `0`. The pan, tap and long-press gestures don't give an id for each finger.
 
