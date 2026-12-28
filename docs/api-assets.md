@@ -136,7 +136,7 @@ export default function App() {
 function clearAssetCache(): void;
 ```
 
-Drops the in-flight `Promise` map. The next `loadAsset(source)` call will resolve fresh:
+Drops the in-flight `Promise` map, and what `loadSkiaImage`, `loadSkiaAtlas` and `loadGltf` keep. The next `loadAsset(source)` call will resolve fresh:
 
 - Bundled sources re-query `expo-asset`.
 - Remote sources re-check disk and re-download if the file is missing.
@@ -169,7 +169,7 @@ useEffect(() => {
 }, [atlases]);
 ```
 
-`loadSkiaAtlas` reuses the asset cache (in-flight dedupe, disk cache for remote URLs), so the same `Promise<SkiaAtlas>` can be awaited from multiple call sites without redecoding. See [the Skia renderer doc](./api-renderer-skia.md) for the full atlas + frame indexing model.
+`loadSkiaAtlas` returns the same `Promise<SkiaAtlas>` for the same source and equal frames, so many call sites can await it, and the image is decoded one time. See [the Skia renderer doc](./api-renderer-skia.md) for the full atlas + frame indexing model.
 
 ### Preloading
 

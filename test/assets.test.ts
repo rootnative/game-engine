@@ -41,7 +41,7 @@ vi.mock('expo-file-system', () => ({
 }))
 
 import { clearAssetCache, loadAsset } from '../src/assets'
-import { loadOnce } from '../src/assets/cache'
+import { createAssetCache, loadOnce } from '../src/assets/cache'
 
 const CACHED_FILE = /^file:\/\/\/cache\/engine-assets\/[0-9a-z]+/
 
@@ -181,6 +181,17 @@ describe('a failed load', () => {
     await expect(first).rejects.toThrow('offline')
     expect(loadAsset(7)).toBe(second)
     await second
+  })
+})
+
+describe('clearAssetCache', () => {
+  it('empties the cache of each loader', async () => {
+    const models = createAssetCache<string, number>()
+    const images = createAssetCache<string, number>()
+    await loadOnce(models, 'a', async () => 1)
+    await loadOnce(images, 'a', async () => 2)
+    clearAssetCache()
+    expect([models.size, images.size]).toEqual([0, 0])
   })
 })
 

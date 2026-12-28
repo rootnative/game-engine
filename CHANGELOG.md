@@ -13,6 +13,8 @@ All notable changes to `@rootnative/game-engine` are recorded here. The format f
 - **A tap on a pause menu no longer reaches the game after `resume()`.** The loop kept each touch that came while it was paused or stopped, and gave them all to the first step. Now `ctx.input.touches` gets a gesture only when it begins while the loop runs. A gesture that began before the pause still gets its `end`.
 - **One body with a `NaN` or infinite number no longer breaks each other body.** Such a number, for example from a division by zero, went through the contacts into every body that touched. Now a body like that collides with nothing until its numbers are finite, and the console shows one warning in development.
 - **`destroyEntity` ignores an id outside the world, such as `-1`.** The id went onto the free list, so the next `createEntity` returned an id that no buffer has, and each value written for that entity was lost. After `NaN`, it returned `0`, the id of an entity that was still alive.
+- **`use(loadSkiaAtlas(source))` works in a component, as the docs say.** Each call returned a new `Promise`, so the component decoded the image again and again and stayed on the `<Suspense>` fallback. Now `loadSkiaImage` decodes each source one time, and `loadSkiaAtlas` returns the same `Promise` for the same source and equal frames. The image is shared, so don't call `dispose()` on it.
+- **`clearAssetCache()` also drops the models of `loadGltf`.** Before, `loadGltf` still returned the old model after a clear.
 
 ## [0.0.0-alpha.2] - 2026-11-25
 

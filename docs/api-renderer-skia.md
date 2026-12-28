@@ -88,7 +88,12 @@ function loadSkiaAtlas(
 ): Promise<SkiaAtlas>;
 ```
 
-Both internally call `loadAsset(source)`, which means the same caching and Suspense semantics apply: bundled `require(...)` images and remote URLs both work, in-flight requests dedupe, and you can `use(loadSkiaAtlas(...))` from a Suspense boundary.
+Both take a bundled `require(...)` image or a remote URL, and both follow the caching rules of `loadAsset`:
+
+- **One `Promise` for each source.** `loadSkiaImage` decodes an image one time. `loadSkiaAtlas` returns the same `Promise` for the same source and equal frames, so you can call `use(loadSkiaAtlas(...))` in a component inside a `<Suspense>` boundary. Two atlases with different frames share the decoded image.
+- **A failed load leaves the cache**, so the next call loads again.
+- **[`clearAssetCache()`](./api-assets.md#clearassetcache) drops the images and the atlases too.**
+- **The image is shared, so don't call `dispose()` on it.** Another atlas can still draw it.
 
 If `frames` is omitted, the atlas gets a single frame covering the entire image — the convenient default for one-image-per-sprite games.
 

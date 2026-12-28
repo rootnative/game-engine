@@ -1,3 +1,19 @@
+const caches: Array<Map<unknown, Promise<unknown>>> = []
+
+/**
+ * A cache for `loadOnce` that `clearAssetCache` empties. Each loader makes its
+ * cache here, because what it decoded from a file is as old as the file.
+ */
+export function createAssetCache<K, V>(): Map<K, Promise<V>> {
+  const cache = new Map<K, Promise<V>>()
+  caches.push(cache as Map<unknown, Promise<unknown>>)
+  return cache
+}
+
+export function clearAllAssetCaches(): void {
+  for (const cache of caches) cache.clear()
+}
+
 /**
  * Returns the Promise in `cache` for `key`, or starts `load` and keeps its
  * Promise there, so each call for one key shares one load. A load that

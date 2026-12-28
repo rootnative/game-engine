@@ -2,7 +2,7 @@ import { Asset } from 'expo-asset'
 import { Directory, File, Paths } from 'expo-file-system'
 import { use } from 'react'
 
-import { loadOnce } from './cache'
+import { clearAllAssetCaches, createAssetCache, loadOnce } from './cache'
 
 export type AssetSource = number | string
 
@@ -13,7 +13,7 @@ export interface LoadedAsset {
   readonly height?: number
 }
 
-const inflight = new Map<AssetSource, Promise<LoadedAsset>>()
+const inflight = createAssetCache<AssetSource, LoadedAsset>()
 
 export function loadAsset(source: AssetSource): Promise<LoadedAsset> {
   return loadOnce(inflight, source, () => resolve(source))
@@ -24,7 +24,7 @@ export function useAsset(source: AssetSource): LoadedAsset {
 }
 
 export function clearAssetCache(): void {
-  inflight.clear()
+  clearAllAssetCaches()
 }
 
 async function resolve(source: AssetSource): Promise<LoadedAsset> {

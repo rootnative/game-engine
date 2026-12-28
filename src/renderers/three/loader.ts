@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 import { loadAsset, type AssetSource } from '../../assets'
-import { loadOnce } from '../../assets/cache'
+import { createAssetCache, loadOnce } from '../../assets/cache'
 import type { MeshDef } from './ThreeRenderer'
 
 // React Native polyfills `navigator` (so `typeof navigator !== 'undefined'`
@@ -24,7 +24,7 @@ if (
   ;(navigator as { userAgent?: string }).userAgent = 'react-native'
 }
 
-const inflight = new Map<AssetSource, Promise<GLTF>>()
+const inflight = createAssetCache<AssetSource, GLTF>()
 
 /**
  * Decode a `.glb` (or `.gltf` with embedded resources) into a parsed `GLTF`.
